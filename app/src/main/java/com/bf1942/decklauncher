@@ -1,0 +1,83 @@
+package com.bf1942.decklauncher
+
+import android.annotation.SuppressLint
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.webkit.JavascriptInterface
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.appcompat.app.AppCompatActivity
+import org.json.JSONObject
+
+class BattlefieldGameActivity : AppCompatActivity() {
+
+    private lateinit var webView: WebView
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableFullscreen()
+
+        webView = WebView(this).apply {
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.cacheMode = WebSettings.LOAD_NO_CACHE
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+        }
+        setContentView(webView)
+
+        val configJson = JSONObject().apply {
+            put("profile", intent.getStringExtra("PROFILE") ?: "Soldier1942")
+            put("resScale", intent.getFloatExtra("RES_SCALE", 0.5f))
+            put("gfx", intent.getStringExtra("GFX") ?: "LOWER")
+            put("vulkan", intent.getBooleanExtra("VULKAN", false))
+            put("mod", intent.getStringExtra("MOD") ?: "El Alamein 1942")
+            put("sens", intent.getFloatExtra("SENS", 1.5f))
+            put("lan", intent.getBooleanExtra("LAN", true))
+            put("serverName", intent.getStringExtra("SERVER_NAME") ?: "BF1942_LAN")
+        }.toString()
+
+        webView.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun getLaunchConfig(): String = configJson
+
+            @JavascriptInterface
+            fun exitToLauncher() {
+                runOnUiThread { finish() }
+            }
+        }, "AndroidBridge")
+
+        webView.webViewClient = WebViewClient()
+        webView.loadUrl("file:///android_asset/bf1942_engine.html")
+    }
+
+    private fun enableFullscreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.let {
+                it.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            )
+        }
+    }
+
+    override fun onDestroy() {
+        webView.destroy()
+        super.onDestroy()
+    }
+}
